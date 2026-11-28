@@ -1,0 +1,56 @@
+name: Build AzuraPhim iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dart & Flutter dependencies
+        run: flutter pub get
+
+      - name: Run static analysis and tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Precache iOS artifacts
+        run: flutter precache --ios
+
+      - name: Update CocoaPods repo
+        run: pod repo update
+
+      - name: Build iOS Runner.app (Release, No Codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package AzuraPhim-iOS.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -r -y AzuraPhim-iOS.ipa Payload
+          ls -lh AzuraPhim-iOS.ipa
+
+      - name: Upload AzuraPhim-iOS.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzuraPhim-iOS-IPA
+          path: build/ipa/AzuraPhim-iOS.ipa
+          if-no-files-found: error
